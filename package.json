@@ -1,0 +1,14 @@
+{
+  "name": "wallpaper-vault",
+  "version": "1.0.0",
+  "description": "Wallpaper folders + slideshow",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win portable" },
+  "devDependencies": { "electron": "^33.2.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "app.wallpapervault",
+    "productName": "Wallpaper Vault",
+    "files": ["main.js", "preload.js", "index.html", "icon.png"],
+    "win": { "icon": "icon.png", "target": ["portable", "nsis"], "signAndEditExecutable": false }
+  }
+}

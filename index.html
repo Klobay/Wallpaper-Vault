@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wallpaper Vault</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&family=Silkscreen:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0b;--line:#262626;--tx:#e8e8e8;--dim:#7a7a7a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:13px/1.5 'JetBrains Mono',ui-monospace,Consolas,monospace;-webkit-font-smoothing:antialiased;user-select:none}
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
+#glow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#glow i{position:absolute;border-radius:50%}
+#glow i:nth-child(1){width:60vmax;height:60vmax;left:-15vmax;top:-20vmax;background:radial-gradient(circle,#ffffff17,#0000 65%);animation:d1 26s ease-in-out infinite alternate}
+#glow i:nth-child(2){width:50vmax;height:50vmax;right:-15vmax;bottom:-18vmax;background:radial-gradient(circle,#3bf0ff10,#0000 65%);animation:d2 32s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate3d(14vmax,10vmax,0) scale(1.15)}}@keyframes d2{to{transform:translate3d(-12vmax,-9vmax,0) scale(1.1)}}
+#fx{position:fixed;inset:0;z-index:40;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000024 2px 3px),radial-gradient(ellipse at center,#0000 55%,#0009 100%)}
+#bar{position:relative;z-index:2;height:36px;-webkit-app-region:drag;display:flex;align-items:center;padding:0 16px;font:700 12px Silkscreen,monospace;letter-spacing:.12em;color:var(--dim)}
+#app{position:relative;z-index:1;display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;padding:0 16px 16px;height:calc(100% - 36px)}
+.card{background:linear-gradient(180deg,#151515a8,#0d0d0d99);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);border:1px solid #ffffff1a;border-radius:12px;box-shadow:0 14px 50px #000b,inset 0 1px 0 #ffffff10;min-height:0}
+aside{padding:18px;display:flex;flex-direction:column;gap:12px}
+h2{font:700 16px Silkscreen,monospace;text-shadow:0 0 18px #ffffff30}
+.dim{color:var(--dim);font-style:italic}
+#fl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0 -6px;padding:0 6px}
+.f{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:background .3s,border-color .3s}
+.f:hover{background:#ffffff0a}.f.on{background:#ffffff12;border-color:#333}
+.f span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f small{color:var(--dim)}
+.x{color:var(--dim);opacity:0;padding:0 4px;transition:.2s}.f:hover .x{opacity:1}.x:hover{color:#ed4245}
+.ed{font:inherit;color:var(--tx);background:#0a0a0a;border:1px solid #555;border-radius:6px;padding:7px 9px;width:100%;outline:none}
+.btn,select{font:inherit;color:var(--tx);background:#0a0a0a;border:1px solid #3a3a3a;border-radius:6px;padding:6px 12px;cursor:pointer;transition:background .3s,color .3s,transform .3s cubic-bezier(.2,.8,.2,1)}
+.btn:hover{background:#fff;color:#000;transform:translateY(-1px)}.btn:active{transform:scale(.96)}
+.btn.pri{background:#fff;color:#000;border-color:#fff}
+.r{display:flex;gap:8px;margin-top:8px}
+#sb{padding:12px;border:1px solid var(--line);border-radius:8px;background:#0d0d0d99}
+main{display:flex;flex-direction:column;padding:18px;gap:14px;position:relative;overflow:hidden}
+#hd{display:flex;align-items:center;gap:10px}#hd .sp{flex:1}
+#gw{flex:1;overflow:auto;margin:0 -8px;padding:4px 8px}
+#gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.em{grid-column:1/-1;padding:60px 0;text-align:center}
+.it{position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;border:1px solid var(--line);cursor:pointer;background:#111;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s}
+.it:hover{transform:translateY(-3px);border-color:#555;box-shadow:0 10px 30px #000a}
+.it img{width:100%;height:100%;object-fit:cover;display:block}
+.it span{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;background:linear-gradient(#0000,#000c);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:5px;border:1px solid #fff8;background:#0008;display:grid;place-items:center;transition:.2s}
+.it.sel{border-color:#fff}.it.sel .ck{background:#fff;border-color:#fff}
+.it.sel .ck::after{content:"";width:9px;height:5px;border-left:2px solid #000;border-bottom:2px solid #000;transform:rotate(-45deg) translate(1px,-1px)}
+.it.cur::before{content:"NOW";position:absolute;top:8px;left:8px;z-index:2;font:700 9px Silkscreen,monospace;background:#fff;color:#000;padding:2px 6px;border-radius:4px}
+#act{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #ffffff22;border-radius:10px;background:#0d0d0dcc;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#act .sh{display:flex;gap:6px;align-items:center;cursor:pointer}
+#act>span{font-weight:700;margin-right:auto}
+#ts{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:60;background:#fff;color:#000;padding:8px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.35s cubic-bezier(.2,.8,.2,1)}
+#ts.on{opacity:1;transform:translate(-50%,0)}
+#dz{position:fixed;inset:12px;z-index:50;border:2px dashed #fff8;border-radius:14px;background:#000a;display:none;place-items:center;font:700 18px Silkscreen,monospace;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sp2{display:flex;justify-content:space-between}.rs{cursor:pointer;color:var(--dim);transition:.3s}.rs:hover{color:#fff}
+#mon{display:flex;flex-direction:column;gap:8px}#mon select{width:100%}
+.mp{position:relative;margin:2px auto}
+.mp b{position:absolute;display:grid;place-items:center;border:1px solid #444;border-radius:4px;color:#777;font:700 11px Silkscreen,monospace;cursor:pointer;transition:.3s}
+.mp b:hover{border-color:#888}.mp b.on{border-color:#fff;color:#fff;background:#ffffff14}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#ffffff22;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="glow"><i></i><i></i></div><canvas id="bg"></canvas><div id="fx"></div>
+<div id="bar">WALLPAPER VAULT</div>
+<div id="app">
+  <aside class="card">
+    <h2>folders</h2>
+    <div id="fl"></div>
+    <button class="btn" id="nf">+ new folder</button>
+    <div id="mon"></div>
+    <div id="sb"></div>
+  </aside>
+  <main class="card">
+    <div id="hd"><div><h2 id="ti"></h2><div class="dim" id="cn"></div></div><div class="sp"></div>
+      <button class="btn" id="sa">select all</button><button class="btn pri" id="ad">+ add images</button></div>
+    <div id="gw"><div id="gr"></div></div>
+    <div id="act"></div>
+  </main>
+</div>
+<div id="dz">DROP IMAGES</div><div id="ts"></div>
+<script>
+const $ = s => document.querySelector(s), esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let S = { folders: [], ss: {}, mons: [] }, cur = 'all', sel = new Set(), min = 10, shuf = true, lk = false;
+const items = () => cur === 'all' ? S.folders.flatMap(f => f.items) : (S.folders.find(f => f.id === cur) || { items: [] }).items;
+const mins = m => m < 60 ? m + ' min' : '1 hr';
+function toast(m) { const t = $('#ts'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); }
+
+async function run(op, arg) {
+  S = await api.do(op, arg);
+  if (S.err) toast('error: ' + S.err);
+  if (cur !== 'all' && !S.folders.some(f => f.id === cur)) cur = 'all';
+  const ids = new Set(S.folders.flatMap(f => f.items.map(i => i.id)));
+  sel.forEach(i => ids.has(i) || sel.delete(i));
+  draw();
+}
+api.on(s => { S = s; draw(); });
+
+function drawAct() {
+  const n = sel.size, a = $('#act'); a.style.display = n ? 'flex' : 'none'; if (!n) return;
+  a.innerHTML = `<span>${n} selected</span>${n == 1 || S.target === 'each' ? '<button class="btn" data-a="set">' + (n > 1 ? 'set on monitors' : 'set wallpaper') + '</button>' : ''}${n == 1 ? '<button class="btn" data-a="lock">lock screen</button>' : ''}
+  <select id="mn">${[1, 5, 10, 15, 30, 60].map(m => `<option value="${m}"${m == min ? ' selected' : ''}>${mins(m)}</option>`).join('')}</select>
+  <label class="sh"><input type="checkbox" id="sh"${shuf ? ' checked' : ''}> shuffle</label>
+  <label class="sh"><input type="checkbox" id="lk"${lk ? ' checked' : ''}> + lock screen</label>
+  <button class="btn pri" data-a="ss">▶ slideshow</button>
+  <select id="mv"><option value="">move to…</option>${S.folders.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
+  <button class="btn" data-a="del">delete</button><button class="btn" data-a="clr">clear</button>`;
+}
+function draw() {
+  const F = S.folders, its = items(), all = cur === 'all', fo = F.find(f => f.id === cur), s = S.ss;
+  $('#fl').innerHTML = `<div class="f${all ? ' on' : ''}" data-id="all"><span>◧ all wallpapers</span><small>${F.reduce((a, f) => a + f.items.length, 0)}</small></div>` +
+    F.map(f => `<div class="f${cur === f.id ? ' on' : ''}" data-id="${f.id}"><span class="fn">${esc(f.name)}</span><small>${f.items.length}</small><b class="x" data-del="${f.id}">×</b></div>`).join('');
+  $('#ti').textContent = all ? 'all wallpapers' : fo.name; $('#cn').textContent = its.length + ' images';
+  $('#ad').style.display = all ? 'none' : '';
+  $('#gr').innerHTML = its.map(i => `<div class="it${sel.has(i.id) ? ' sel' : ''}${s.cur === i.id ? ' cur' : ''}" data-id="${i.id}"><img loading="lazy" draggable="false" src="${i.src}"><span>${esc(i.name)}</span><i class="ck"></i></div>`).join('')
+    || `<div class="dim em">${all ? 'create a folder, then add wallpapers' : 'drop images here or click "add images"'}</div>`;
+  $('#sb').innerHTML = s.active
+    ? `<div class="dim">slideshow on<br>every ${mins(s.min)} · ${s.shuffle ? 'shuffle' : 'in order'} · ${s.ids.length} images</div><div class="r"><button class="btn" data-a="next">next</button><button class="btn" data-a="stop">stop</button></div>`
+    : '<div class="dim">no slideshow running<br>select images, then hit ▶ slideshow</div>';
+  drawMon();
+  drawAct();
+}
+
+function drawMon() {
+  const M = S.mons || [], el = $('#mon');
+  if (!M.length) { el.innerHTML = ''; return; }
+  const x0 = Math.min(...M.map(m => m.x)), y0 = Math.min(...M.map(m => m.y)), W = Math.max(...M.map(m => m.x + m.w)) - x0, H = Math.max(...M.map(m => m.y + m.h)) - y0, k = Math.min(210 / W, 64 / H);
+  const tg = S.target, on = m => tg === 'all' || tg === 'each' || tg === m.id;
+  el.innerHTML = `<div class="dim sp2"><span>apply to</span><span class="rs" data-a="rescan" title="rescan monitors">↻</span></div>
+  <div class="mp" style="width:${W * k}px;height:${H * k}px">${M.map((m, i) => `<b class="${on(m) ? 'on' : ''}" data-mon="${esc(m.id)}" style="left:${(m.x - x0) * k}px;top:${(m.y - y0) * k}px;width:${m.w * k - 3}px;height:${m.h * k - 3}px">${i + 1}</b>`).join('')}</div>
+  <select id="tg"><option value="all">all monitors (same)</option>${M.length > 1 ? '<option value="each">each monitor different</option>' : ''}${M.map((m, i) => `<option value="${esc(m.id)}">monitor ${i + 1} · ${m.w}×${m.h}</option>`).join('')}</select>`;
+  const sl = $('#tg'); sl.value = [...sl.options].some(o => o.value === tg) ? tg : 'all';
+}
+function edit(el, val, cb) {
+  const i = document.createElement('input'); i.value = val; i.className = 'ed'; el.replaceWith(i); i.focus(); i.select();
+  let d = 0; const ok = () => { if (d++) return; cb(i.value.trim()); };
+  i.onkeydown = e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') { d = 1; draw(); } }; i.onblur = ok;
+}
+$('#nf').onclick = () => { const p = document.createElement('div'); $('#fl').append(p); edit(p, '', n => n ? run('addFolder', n) : draw()); };
+$('#ad').onclick = () => run('pick', cur);
+$('#sa').onclick = () => { items().forEach(i => sel.add(i.id)); document.querySelectorAll('.it').forEach(e => e.classList.add('sel')); drawAct(); };
+
+document.addEventListener('click', e => {
+  const t = e.target, a = t.closest('[data-a]')?.dataset.a;
+  if (a === 'set') { run('set', [...sel]); toast('setting wallpaper…'); }
+  else if (a === 'lock') { run('lock', [...sel][0]); toast('setting lock screen…'); }
+  else if (a === 'rescan') { run('mons'); toast('scanning monitors…'); }
+  else if (a === 'ss') { run('start', { ids: [...sel], min, shuffle: shuf, lock: lk }); toast('slideshow started'); }
+  else if (a === 'del') { if (confirm(`delete ${sel.size} wallpaper(s)?`)) run('delImgs', [...sel]); }
+  else if (a === 'clr') { sel.clear(); document.querySelectorAll('.it.sel').forEach(e => e.classList.remove('sel')); drawAct(); }
+  else if (a === 'next') run('next');
+  else if (a === 'stop') run('stop');
+  else if (t.dataset.mon) run('target', t.dataset.mon);
+  else if (t.dataset.del) { if (confirm('delete this folder and all its wallpapers?')) run('delFolder', t.dataset.del); }
+  else if (t.closest('.it')) { const it = t.closest('.it'), id = it.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); it.classList.toggle('sel'); drawAct(); }
+  else if (t.closest('.f') && t.tagName !== 'INPUT') { cur = t.closest('.f').dataset.id; sel.clear(); draw(); }
+});
+document.addEventListener('dblclick', e => {
+  const it = e.target.closest('.it'), fn = e.target.closest('.fn');
+  if (it) { run('set', [it.dataset.id]); toast('setting wallpaper…'); }
+  else if (fn) { const id = fn.closest('.f').dataset.id; edit(fn, fn.textContent, n => n ? run('renameFolder', { id, name: n }) : draw()); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'mn') min = +t.value;
+  else if (t.id === 'sh') shuf = t.checked;
+  else if (t.id === 'lk') lk = t.checked;
+  else if (t.id === 'tg') run('target', t.value);
+  else if (t.id === 'mv' && t.value) run('move', { ids: [...sel], to: t.value });
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && e.target.tagName !== 'INPUT') { sel.clear(); draw(); } });
+
+/* drag & drop images in */
+let dc = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dc++; $('#dz').style.display = 'grid'; });
+addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; $('#dz').style.display = 'none'; } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault(); dc = 0; $('#dz').style.display = 'none';
+  if (cur === 'all') return toast('open a folder first');
+  const files = [...e.dataTransfer.files].map(f => api.path(f)).filter(Boolean);
+  if (files.length) run('add', { fid: cur, files });
+});
+
+run('get').then(() => { min = S.ss.min || 10; shuf = S.ss.shuffle !== false; lk = !!S.ss.lock; draw(); run('mons'); });
+
+/* dithered background (pauses automatically when the window is hidden) */
+const cv = $('#bg'), x = cv.getContext('2d'), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], SC = 4;
+let w, h, img, mx = .5, my = .5, last = 0;
+function rs() { w = Math.ceil(innerWidth / SC); h = Math.ceil(innerHeight / SC); cv.width = w; cv.height = h; img = x.createImageData(w, h); }
+addEventListener('resize', rs); rs();
+addEventListener('pointermove', e => { mx = e.clientX / innerWidth; my = e.clientY / innerHeight; });
+(function f(t) {
+  requestAnimationFrame(f); if (t - last < 45) return; last = t;
+  const s = t / 4000, d = img.data, cx = mx * w, cy = my * h, hw = w / 2;
+  for (let j = 0; j < h; j++) {
+    const sj = Math.sin(j * .06 - s * .8), dy = (j - h / 2) * (j - h / 2), cyd = (j - cy) * (j - cy);
+    for (let i = 0; i < w; i++) {
+      let v = (Math.sin(i * .04 + s) + sj + Math.sin((i + j) * .03 + s * .5) + Math.sin(Math.sqrt((i - hw) * (i - hw) + dy) * .05 - s) + 4) / 8;
+      v = v * v * .45 + Math.max(0, 1 - Math.sqrt((i - cx) * (i - cx) + cyd) / 90) * .25;
+      const k = (j * w + i) * 4; d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = v > B[(j & 3) * 4 + (i & 3)] / 16 * .55 + .12 ? 34 : 0;
+    }
+  }
+  x.putImageData(img, 0, 0);
+})(0);
+</script>
+</body>
+</html>
