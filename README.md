@@ -11,7 +11,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-3a3a3a?style=for-the-badge&labelColor=0b0b0b)
 ![Electron](https://img.shields.io/badge/electron-33-3a3a3a?style=for-the-badge&labelColor=0b0b0b)
 
-[Website](https://klobay.github.io/Wallpaper-Vault/) · [Download](https://github.com/Klobay/Wallpaper-Vault/releases/latest) · [Report a bug](https://github.com/Klobay/Wallpaper-Vault/issues)
+[Website]([https://klobay.github.io/Wallpaper-Vault/](https://wallpapervault-website.onrender.com)) · [Download](https://github.com/Klobay/Wallpaper-Vault/releases/latest) · [Report a bug](https://github.com/Klobay/Wallpaper-Vault/issues)
 
 <br>
 
