@@ -1,4 +1,4 @@
-//! Slideshow controls along the bottom.
+//! What the slideshow is doing, at the foot of the side card.
 
 use super::sidebar::cover_uv;
 use super::theme::{icons, *};
@@ -28,80 +28,71 @@ pub fn source_name(v: &Vault, s: &Source) -> String {
     }
 }
 
+pub fn height(f: &Frame) -> f32 {
+    if f.v.show.on { 124.0 } else { 104.0 }
+}
+
 impl App {
     pub(super) fn deck(&mut self, ui: &mut Ui, f: &Frame) {
         let s = skin();
         let r = ui.max_rect();
-        hline(ui.painter(), r.x_range(), r.min.y);
-        let row = Rect::from_center_size(r.center(), vec2(r.width() - 24.0, 40.0));
         let show = &f.v.show;
-        ui.scope_builder(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)), |ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            if !show.on {
-                let (t, _) = ui.allocate_exact_size(vec2(row.width() - 180.0, 40.0), Sense::hover());
-                let p = ui.painter();
-                text(p, t.min + vec2(4.0, 12.0), Align2::LEFT_CENTER, "Slideshow is off", s.font(), s.ink, t.width());
-                let hint = "Change the desktop by itself, even with this window closed.";
-                text(p, t.min + vec2(4.0, 29.0), Align2::LEFT_CENTER, hint, s.font(), s.mid, t.width());
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let any = f.v.images().next().is_some();
-                    if btn("Start slideshow").icon(icons::PLAY).enabled(any).show(ui).clicked() {
-                        self.open_show(show.source.clone());
-                    }
-                });
-                return;
+        panel(ui.painter(), r, 8, s.tint(0.035), s.line);
+        let inner = r.shrink(11.0);
+        let foot = Rect::from_min_max(pos2(inner.min.x, inner.max.y - H), inner.max);
+        let p = ui.painter();
+        if !show.on {
+            text(p, inner.min + vec2(0.0, 8.0), Align2::LEFT_CENTER, "slideshow is off", s.font(), s.ink, inner.width());
+            text(p, inner.min + vec2(0.0, 27.0), Align2::LEFT_CENTER, "runs even when closed", s.italic(), s.mid, inner.width());
+            let any = f.v.images().next().is_some();
+            let b = btn("start slideshow").icon(icons::PLAY).enabled(any).width(foot.width());
+            if ui.put(foot, |ui: &mut Ui| b.show(ui)).clicked() {
+                self.open_show(show.source.clone());
             }
-            let now = show.history.last().and_then(|h| h.first()).and_then(|id| f.v.find(id));
-            let (r, _) = ui.allocate_exact_size(vec2(64.0, 40.0), Sense::hover());
-            match now.map(|i| self.media.thumb(&i.id, &i.file)) {
-                Some(Pic::Ready(t)) => drop(ui.painter().image(t.id(), r, cover_uv(t.resolution_vec2(), r.size()), Color32::WHITE)),
-                _ => dots(ui.painter(), r, 4, s.ink),
-            }
-            outline(ui.painter(), r, 1.0, s.ink);
+            return;
+        }
 
-            let w = (row.width() * 0.3).clamp(180.0, 340.0);
-            let (r, _) = ui.allocate_exact_size(vec2(w, 40.0), Sense::hover());
-            let p = ui.painter();
-            let name = now.map_or("Starting", |i| i.name.as_str());
-            text(p, r.min + vec2(6.0, 12.0), Align2::LEFT_CENTER, name, s.font(), s.ink, w - 12.0);
-            let how = if show.shuffle { "Shuffling" } else { "Playing" };
-            let sub = format!("{how} {}", source_name(&f.v, &show.source));
-            text(p, r.min + vec2(6.0, 29.0), Align2::LEFT_CENTER, &sub, s.font(), s.mid, w - 12.0);
+        let now = show.history.last().and_then(|h| h.first()).and_then(|id| f.v.find(id));
+        let pic = Rect::from_min_size(inner.min, vec2(56.0, 38.0));
+        match now.map(|i| self.media.thumb(&i.id, &i.file)) {
+            Some(Pic::Ready(t)) => picture(p, pic, 5, t.id(), cover_uv(t.resolution_vec2(), pic.size())),
+            _ => dots(p, pic, 5, 3, s.edge),
+        }
+        let x = pic.max.x + 10.0;
+        let total = show.minutes.max(1) as u64 * 60;
+        let left = show.next_at.saturating_sub(crate::model::now()).min(total);
+        let clock = match (show.paused, left) {
+            (true, _) => "paused".into(),
+            (_, l) if l >= 3600 => format!("{}:{:02}:{:02}", l / 3600, l / 60 % 60, l % 60),
+            (_, l) => format!("{}:{:02}", l / 60, l % 60),
+        };
+        let name = now.map_or("starting", |i| i.name.as_str());
+        text(p, pos2(x, pic.min.y + 9.0), Align2::LEFT_CENTER, name, s.font(), s.ink, inner.max.x - x);
+        text(p, pos2(x, pic.max.y - 9.0), Align2::LEFT_CENTER, &format!("next {clock}"), s.italic(), s.mid, inner.max.x - x);
+        let how = if show.shuffle { "shuffling" } else { "playing" };
+        let tip = format!("{how} {}, every {}", source_name(&f.v, &show.source), every(show.minutes));
+        ui.interact(pic.with_max_x(inner.max.x), ui.scope_id().with("now"), Sense::hover()).on_hover_text(tip);
+        let bar = Rect::from_min_size(pos2(inner.min.x, pic.max.y + 10.0), vec2(inner.width(), 4.0));
+        progress(ui.painter(), bar, if show.paused { 0.0 } else { 1.0 - left as f32 / total as f32 });
 
-            if icon_btn(icons::PREV, "Previous wallpaper").enabled(show.history.len() > 1).show(ui).clicked() {
+        ui.scope_builder(UiBuilder::new().max_rect(foot).layout(Layout::left_to_right(Align::Center)), |ui| {
+            ui.spacing_mut().item_spacing.x = (foot.width() - 5.0 * H) / 4.0;
+            if icon_btn(icons::PREV, "previous wallpaper").enabled(show.history.len() > 1).show(ui).clicked() {
                 self.core.send(Cmd::Back);
             }
-            let (ic, tip) = if show.paused { (icons::PLAY, "Resume") } else { (icons::PAUSE, "Pause") };
-            if icon_btn(ic, tip).show(ui).clicked() {
+            let (ic, tip) = if show.paused { (icons::PLAY, "resume") } else { (icons::PAUSE, "pause") };
+            if icon_btn(ic, tip).primary().show(ui).clicked() {
                 self.core.pause_show(!show.paused);
             }
-            if icon_btn(icons::NEXT, "Next wallpaper").show(ui).clicked() {
+            if icon_btn(icons::NEXT, "next wallpaper").show(ui).clicked() {
                 self.core.send(Cmd::Next);
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if btn("Stop").show(ui).clicked() {
-                    self.core.stop_show();
-                }
-                if btn("Edit").show(ui).clicked() {
-                    self.open_show(show.source.clone());
-                }
-                let total = show.minutes.max(1) as u64 * 60;
-                let left = show.next_at.saturating_sub(crate::model::now()).min(total);
-                let t = match (show.paused, left) {
-                    (true, _) => "Paused".into(),
-                    (_, l) if l >= 3600 => format!("{}:{:02}:{:02}", l / 3600, l / 60 % 60, l % 60),
-                    (_, l) => format!("{}:{:02}", l / 60, l % 60),
-                };
-                let (r, _) = ui.allocate_exact_size(vec2(62.0, 40.0), Sense::hover());
-                text(ui.painter(), r.center(), Align2::CENTER_CENTER, &t, s.font(), s.ink, 62.0);
-                let w = ui.available_width() - 6.0;
-                if w > 30.0 {
-                    let (r, resp) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-                    let k = if show.paused { 0.0 } else { 1.0 - left as f32 / total as f32 };
-                    progress(ui.painter(), r, k);
-                    resp.on_hover_text(format!("Changes every {}", every(show.minutes)));
-                }
-            });
+            if icon_btn(icons::PENCIL, "edit slideshow").quiet().show(ui).clicked() {
+                self.open_show(show.source.clone());
+            }
+            if icon_btn(icons::STOP, "stop slideshow").quiet().show(ui).clicked() {
+                self.core.stop_show();
+            }
         });
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::model::Id;
 use crate::store::{self, Store};
-use eframe::egui::{ColorImage, Context, TextureFilter, TextureHandle, TextureOptions};
+use eframe::egui::{Color32, ColorImage, Context, TextureFilter, TextureHandle, TextureOptions};
 use image::{DynamicImage, RgbImage};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -25,6 +25,7 @@ pub struct Media {
     queue: Queue,
     thumbs_rx: Receiver<(Id, Option<ColorImage>)>,
     thumbs: HashMap<Id, (TextureHandle, u64)>,
+    moods: HashMap<Id, Color32>,
     waiting: HashSet<Id>,
     broken: HashSet<Id>,
     frame: u64,
@@ -45,6 +46,20 @@ pub fn smooth() -> TextureOptions {
 
 pub fn color_image(i: &RgbImage) -> ColorImage {
     ColorImage::from_rgb([i.width() as usize, i.height() as usize], i.as_raw())
+}
+
+/// Average color, counting vivid pixels most, brought up to full brightness.
+fn mood(i: &ColorImage) -> Color32 {
+    let mut sum = [1.0f32; 3];
+    for c in i.pixels().iter().step_by(7) {
+        let c = [c.r(), c.g(), c.b()].map(f32::from);
+        let (hi, lo) = (c.iter().copied().fold(0.0, f32::max), c.iter().copied().fold(255.0, f32::min));
+        let weight = (hi - lo) / 255.0 + 0.02;
+        (0..3).for_each(|k| sum[k] += c[k] * weight);
+    }
+    let k = 235.0 / sum.iter().copied().fold(1.0, f32::max);
+    let [r, g, b] = sum.map(|v| (v * k) as u8);
+    Color32::from_rgb(r, g, b)
 }
 
 impl Media {
@@ -81,6 +96,7 @@ impl Media {
             queue,
             thumbs_rx,
             thumbs: HashMap::new(),
+            moods: HashMap::new(),
             waiting: HashSet::new(),
             broken: HashSet::new(),
             frame: 0,
@@ -96,6 +112,7 @@ impl Media {
             self.waiting.remove(&id);
             match img {
                 Some(i) => {
+                    self.moods.insert(id.clone(), mood(&i));
                     let t = self.ctx.load_texture(&id, i, smooth());
                     self.thumbs.insert(id, (t, self.frame));
                 }
@@ -135,6 +152,14 @@ impl Media {
         Pic::Loading
     }
 
+    /// The color a picture is remembered by, once its thumbnail has loaded.
+    pub fn mood(&mut self, id: &str, file: &std::path::Path) -> Option<Color32> {
+        if !self.moods.contains_key(id) {
+            self.thumb(id, file);
+        }
+        self.moods.get(id).copied()
+    }
+
     /// The large version. Only one is kept at a time.
     pub fn full(&mut self, id: &str, file: &std::path::Path) -> Option<Result<(Arc<RgbImage>, TextureHandle), String>> {
         if self.full.as_ref().is_none_or(|f| f.id != id) {
@@ -154,5 +179,20 @@ impl Media {
 
     pub fn forget_full(&mut self) {
         self.full = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mood_follows_the_vivid_part() {
+        let mut px = vec![Color32::from_gray(90); 700];
+        px.extend(vec![Color32::from_rgb(120, 10, 20); 300]);
+        let c = mood(&ColorImage::new([100, 10], px));
+        assert!(c.r() > 200 && c.g() < 140 && c.b() < 140, "{c:?}");
+        let grey = mood(&ColorImage::new([10, 10], vec![Color32::BLACK; 100]));
+        assert_eq!((grey.r(), grey.g()), (grey.g(), grey.b()));
     }
 }

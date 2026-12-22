@@ -178,14 +178,19 @@ impl Store {
             img
         };
         let t = DynamicImage::ImageRgb8(img.resize_to_fill(THUMB.0, THUMB.1, FilterType::Triangle).to_rgb8());
-        let mut out = io::BufWriter::new(fs::File::create(self.thumb(id)).map_err(text)?);
+        // Written aside and moved into place, so a shutdown halfway never leaves half a picture.
+        let tmp = self.thumbs.join(format!("{id}.tmp"));
+        let mut out = vec![];
         t.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88)).map_err(text)?;
+        fs::write(&tmp, out).and_then(|_| fs::rename(tmp, self.thumb(id))).map_err(text)?;
         Ok(t)
     }
 
-    /// The thumbnail, rebuilt from the original if it is missing.
+    /// The thumbnail, rebuilt from the original if it is missing or damaged.
     pub fn load_thumb(&self, id: &str, file: &Path) -> Result<DynamicImage, String> {
-        load(&self.thumb(id)).or_else(|_| self.write_thumb(id, &load(file)?))
+        // A cut-off JPEG still decodes, with the rest grey. Whole ones end with this marker.
+        let whole = fs::read(self.thumb(id)).ok().filter(|b| b.ends_with(&[0xff, 0xd9]));
+        whole.and_then(|b| decode(&b).ok()).map_or_else(|| self.write_thumb(id, &load(file)?), |(i, _)| Ok(i))
     }
 
     /// Size, date and fingerprint for images that came from version 1.
@@ -261,6 +266,11 @@ pub mod tests {
         let t = s.load_thumb(&i.id, &i.file).unwrap();
         assert_eq!((t.width(), t.height()), THUMB);
         assert!(s.thumb(&i.id).exists());
+        // Half a file, as left behind by a crash.
+        let all = fs::read(s.thumb(&i.id)).unwrap();
+        fs::write(s.thumb(&i.id), &all[..all.len() / 2]).unwrap();
+        s.load_thumb(&i.id, &i.file).unwrap();
+        assert_eq!(fs::read(s.thumb(&i.id)).unwrap(), all);
         fs::remove_dir_all(&s.root).unwrap();
     }
 

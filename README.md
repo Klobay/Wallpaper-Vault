@@ -33,7 +33,7 @@ Wallpaper Vault is a small Windows app for people who collect wallpapers and are
 - **Dither.** Turn any wallpaper into 1-bit or limited-color pixel art and save it as a copy.
 - **Lock screen.** Set it from any image, or let the slideshow change it together with the desktop.
 - **Undo.** Deleted wallpapers and folders come back with `Ctrl+Z` until you quit.
-- **Five color schemes** and four interface sizes.
+- **Looks.** Five color schemes and four interface sizes. The dithered backdrop takes on the color of the wallpaper you are using, and can be set to stand still.
 
 Supported formats: `jpg`, `jpeg`, `jfif`, `png`, `bmp`, `webp`, `gif` (first frame).
 
@@ -105,4 +105,4 @@ Issues and pull requests are welcome. If you report a bug, include your Windows 
 
 ## License
 
-Released under the [MIT License](LICENSE). Made by [Merqace](https://github.com/Klobay). The bundled typefaces, Departure Mono and Jersey 15, are under the SIL Open Font License, see [assets/FONT-LICENSES.txt](assets/FONT-LICENSES.txt).
+Released under the [MIT License](LICENSE). Made by [Merqace](https://github.com/Klobay). The bundled typefaces, JetBrains Mono and Silkscreen, are under the SIL Open Font License, see [assets/FONT-LICENSES.txt](assets/FONT-LICENSES.txt).

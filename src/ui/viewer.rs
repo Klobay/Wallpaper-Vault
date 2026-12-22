@@ -81,23 +81,23 @@ impl App {
         };
         let img = items[at];
         let area = ui.max_rect();
-        let head = Rect::from_min_size(area.min, vec2(area.width(), 56.0));
-        let foot = Rect::from_min_max(pos2(area.min.x, area.max.y - 48.0), area.max);
+        let head = Rect::from_min_size(area.min, vec2(area.width(), 64.0));
+        let foot = Rect::from_min_max(pos2(area.min.x, area.max.y - 60.0), area.max);
         let stage = Rect::from_min_max(pos2(area.min.x, head.max.y), pos2(area.max.x, foot.min.y));
 
         // header
         let y = head.center().y;
-        let b = Rect::from_center_size(pos2(head.min.x + 29.0, y), vec2(H, H));
-        if ui.put(b, |ui: &mut Ui| icon_btn(icons::LEFT, "Back (Esc)").show(ui)).clicked() {
+        let b = Rect::from_center_size(pos2(head.min.x + 34.0, y), vec2(H, H));
+        if ui.put(b, |ui: &mut Ui| icon_btn(icons::LEFT, "back (Esc)").show(ui)).clicked() {
             self.viewing = None;
             self.reveal = true;
             return;
         }
         let mut display = self.viewing.as_ref().and_then(|v| v.display).filter(|d| *d < f.mons.len());
-        let mut opts = vec!["Whole image".to_string()];
-        opts.extend((0..f.mons.len()).map(|i| if f.mons.len() == 1 { "On display".into() } else { format!("On display {}", i + 1) }));
-        let sw = 140.0;
-        ui.scope_builder(UiBuilder::new().max_rect(Rect::from_min_size(pos2(head.max.x - 16.0 - sw, y - H / 2.0), vec2(sw, H))), |ui| {
+        let mut opts = vec!["whole image".to_string()];
+        opts.extend((0..f.mons.len()).map(|i| if f.mons.len() == 1 { "on display".into() } else { format!("on display {}", i + 1) }));
+        let sw = 164.0;
+        ui.scope_builder(UiBuilder::new().max_rect(Rect::from_min_size(pos2(head.max.x - 18.0 - sw, y - H / 2.0), vec2(sw, H))), |ui| {
             if let Some(i) = select(ui, "Preview", display.map_or(0, |d| d + 1), &opts, sw) {
                 display = i.checked_sub(1);
             }
@@ -105,24 +105,23 @@ impl App {
         if let Some(v) = &mut self.viewing {
             v.display = display;
         }
-        let x = head.min.x + 56.0;
+        let x = head.min.x + 62.0;
         text(ui.painter(), pos2(x, y), Align2::LEFT_CENTER, &img.name, s.big(), s.ink, head.max.x - sw - 32.0 - x);
 
         // picture
-        dots(ui.painter(), stage, 2, s.ink);
-        let room = stage.shrink(24.0);
+        let room = stage.shrink2(vec2(18.0, 4.0));
         let whole = vec2(img.w.max(1) as f32, img.h.max(1) as f32);
         let mon = display.map(|d| &f.mons[d]);
         let size = mon.map_or(whole, |m| vec2(m.w as f32, m.h as f32));
         let k = (room.width() / size.x).min(room.height() / size.y);
         let r = snap_rect(ui.painter(), Rect::from_center_size(room.center(), size * k));
-        fill(ui.painter(), r, Color32::BLACK);
+        fill(ui.painter(), r, 0, Color32::BLACK);
         match self.media.full(&img.id, &img.file) {
             None => {
-                dots(ui.painter(), r, 6, s.paper);
-                label_on(ui, r.center(), "Loading");
+                dots(ui.painter(), r, 0, 2, Color32::from_gray(70));
+                label_on(ui, r.center(), "loading");
             }
-            Some(Err(_)) => label_on(ui, r.center(), "This file is missing or damaged"),
+            Some(Err(_)) => label_on(ui, r.center(), "this file is missing or damaged"),
             Some(Ok((_, t))) => {
                 let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
                 let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
@@ -133,39 +132,38 @@ impl App {
                 }
             }
         }
-        outline(ui.painter(), r.expand(2.0 * s.u), 2.0, s.ink);
+        outline(ui.painter(), r.expand(1.0), 0, 1.0, s.edge);
         let click = ui.interact(r, ui.scope_id().with("picture"), Sense::click());
         if click.double_clicked() {
             self.set_wallpaper(vec![img.id.clone()]);
         }
 
         // footer
-        hline(ui.painter(), foot.x_range(), foot.min.y);
-        let row = Rect::from_center_size(foot.center(), vec2(foot.width() - 32.0, H));
+        let row = Rect::from_center_size(foot.center(), vec2(foot.width() - 36.0, H));
         let one = HashSet::from([img.id.clone()]);
         ui.scope_builder(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            if btn("Set wallpaper").icon(icons::DISPLAY).primary().show(ui).clicked() {
+            if btn("set wallpaper").icon(icons::DISPLAY).primary().show(ui).clicked() {
                 self.set_wallpaper(vec![img.id.clone()]);
             }
-            if icon_btn(icons::LOCK, "Set as lock screen").show(ui).clicked() {
+            if icon_btn(icons::LOCK, "set as lock screen").show(ui).clicked() {
                 self.core.send(Cmd::Lock(img.id.clone()));
             }
-            if icon_btn(icons::DITHER, "Dither (D)").show(ui).clicked() {
+            if icon_btn(icons::DITHER, "dither (D)").show(ui).clicked() {
                 self.open_dither(&img.id);
             }
-            let (ic, tip) = if img.fav { (icons::STAR_ON, "Remove from favorites (S)") } else { (icons::STAR, "Add to favorites (S)") };
+            let (ic, tip) = if img.fav { (icons::STAR_ON, "remove from favorites (S)") } else { (icons::STAR, "add to favorites (S)") };
             if icon_btn(ic, tip).show(ui).clicked() {
                 self.toggle_fav(&one);
             }
-            if icon_btn(icons::TRASH, "Delete (Del)").show(ui).clicked() {
+            if icon_btn(icons::TRASH, "delete (Del)").show(ui).clicked() {
                 self.delete_viewed(&ids);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if icon_btn(icons::NEXT, "Next image").show(ui).clicked() {
+                if icon_btn(icons::NEXT, "next image").show(ui).clicked() {
                     self.step_viewer(&ids, 1);
                 }
-                if icon_btn(icons::PREV, "Previous image").show(ui).clicked() {
+                if icon_btn(icons::PREV, "previous image").show(ui).clicked() {
                     self.step_viewer(&ids, -1);
                 }
                 let mut t = format!("{} of {}", at + 1, plural(ids.len()));
@@ -174,7 +172,7 @@ impl App {
                 }
                 let w = ui.available_width();
                 let (r, _) = ui.allocate_exact_size(vec2(w, H), Sense::hover());
-                text(ui.painter(), r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, &t, s.font(), s.mid, w - 16.0);
+                text(ui.painter(), r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, &t, s.italic(), s.mid, w - 16.0);
             });
         });
     }
@@ -183,7 +181,7 @@ impl App {
 fn label_on(ui: &Ui, c: Pos2, t: &str) {
     let s = skin();
     let w = line(ui.painter(), t, s.font(), s.ink, 400.0).size().x + 24.0;
-    pixel_box(ui.painter(), Rect::from_center_size(c, vec2(w, 28.0)), s.paper, s.ink);
+    panel(ui.painter(), Rect::from_center_size(c, vec2(w, 30.0)), RADIUS, s.raised, s.edge);
     text(ui.painter(), c, Align2::CENTER_CENTER, t, s.font(), s.ink, 400.0);
 }
 

@@ -173,11 +173,13 @@ pub struct Settings {
     pub sort: Sort,
     /// Closing the window while a slideshow runs keeps it going in the tray.
     pub tray: bool,
+    /// The dither pattern behind the window's cards moves.
+    pub motion: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "night".into(), zoom: 100, sort: Sort::Newest, tray: true }
+        Settings { theme: "night".into(), zoom: 100, sort: Sort::Newest, tray: true, motion: true }
     }
 }
 

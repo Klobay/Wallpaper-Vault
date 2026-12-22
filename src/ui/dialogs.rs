@@ -60,45 +60,50 @@ impl App {
 
     fn settings(&mut self, ctx: &Context, f: &Frame, autostart: &mut bool) -> bool {
         let set = &f.v.settings;
-        dialog(ctx, "Settings", 540.0, |ui| {
+        dialog(ctx, "settings", 560.0, |ui| {
             let s = skin();
-            row(ui, "Colors", |ui| {
+            row(ui, "colors", |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 for t in &THEMES {
                     let on = t.key == set.theme;
                     let (r, resp) = ui.allocate_exact_size(vec2(68.0, 64.0), Sense::click());
                     resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, t.name));
                     let p = ui.painter();
-                    let b = Rect::from_min_size(r.min, vec2(68.0, 44.0));
-                    fill(p, b, t.paper);
-                    for (i, level) in [2, 5, 8, 12].into_iter().enumerate() {
-                        let x = b.min.x + 6.0 + i as f32 * 14.0;
-                        dots(p, Rect::from_min_max(pos2(x, b.min.y + 6.0), pos2(x + 14.0, b.max.y - 6.0)), level, t.ink);
-                    }
+                    let b = Rect::from_min_size(r.min, vec2(68.0, 42.0));
+                    fill(p, b, 8, t.paper);
+                    dots(p, b, 8, 3, t.ink.gamma_multiply(0.35));
+                    let c = Rect::from_center_size(b.center(), vec2(44.0, 22.0));
+                    panel(p, c, 5, t.paper.lerp_to_gamma(t.ink, 0.06), t.paper.lerp_to_gamma(t.ink, 0.25));
+                    fill(p, Rect::from_min_size(c.min + vec2(6.0, 6.0), vec2(20.0, 3.0)), 1, t.ink);
+                    fill(p, Rect::from_min_size(c.min + vec2(6.0, 13.0), vec2(30.0, 3.0)), 1, t.mid);
                     let hot = resp.hovered() || resp.has_focus();
-                    outline(p, b, if on { 3.0 } else if hot { 2.0 } else { 1.0 }, if on || hot { s.ink } else { s.mid });
+                    outline(p, b, 8, if on { 2.0 } else { 1.0 }, if on || hot { s.ink } else { s.edge });
                     let c = if on { s.ink } else { s.mid };
-                    text(p, pos2(b.center().x, r.max.y - 8.0), Align2::CENTER_CENTER, t.name, s.font(), c, 68.0);
+                    text(p, pos2(b.center().x, r.max.y - 9.0), Align2::CENTER_CENTER, t.name, s.small(), c, 68.0);
                     if resp.clicked() {
                         self.core.edit(|v| v.settings.theme = t.key.into());
                     }
                 }
             });
-            row(ui, "Size", |ui| {
+            row(ui, "size", |ui| {
                 let now = ZOOMS.iter().position(|z| *z == set.zoom).unwrap_or(0);
                 if let Some(i) = segments(ui, now, &["100%", "125%", "150%", "200%"]) {
                     self.core.edit(|v| v.settings.zoom = ZOOMS[i]);
                 }
             });
-            row(ui, "Background", |ui| {
+            row(ui, "background", |ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     let mut tray = set.tray;
-                    if checkbox(ui, &mut tray, "Keep a slideshow running after closing").clicked() {
+                    if checkbox(ui, &mut tray, "keep a slideshow running after closing").clicked() {
                         self.core.edit(|v| v.settings.tray = tray);
                     }
+                    let mut motion = set.motion;
+                    if checkbox(ui, &mut motion, "moving pattern behind the cards").clicked() {
+                        self.core.edit(|v| v.settings.motion = motion);
+                    }
                     let mut on = *autostart;
-                    if checkbox(ui, &mut on, "Start with Windows, in the tray").clicked() {
+                    if checkbox(ui, &mut on, "start with Windows, in the tray").clicked() {
                         match platform::set_autostart(on) {
                             Ok(()) => *autostart = on,
                             Err(e) => self.core.notify(e),
@@ -106,8 +111,8 @@ impl App {
                     }
                 });
             });
-            row(ui, "Library", |ui| {
-                if btn("Open library folder").show(ui).clicked() {
+            row(ui, "library", |ui| {
+                if btn("open library folder").show(ui).clicked() {
                     platform::open_dir(&self.core.store.root);
                 }
             });
@@ -116,24 +121,24 @@ impl App {
             hline(ui.painter(), r.x_range(), r.min.y);
             ui.add_space(4.0);
             let keys = [
-                ("Enter", "Set wallpaper"),
-                ("Space", "View large"),
-                ("S", "Favorite"),
-                ("D", "Dither"),
-                ("F2", "Rename"),
-                ("Del", "Delete"),
-                ("Ctrl+A", "Select all"),
-                ("Ctrl+F", "Search"),
-                ("Ctrl+N", "New folder"),
-                ("Ctrl+Z", "Undo delete"),
+                ("Enter", "set wallpaper"),
+                ("Space", "view large"),
+                ("S", "favorite"),
+                ("D", "dither"),
+                ("F2", "rename"),
+                ("Del", "delete"),
+                ("Ctrl+A", "select all"),
+                ("Ctrl+F", "search"),
+                ("Ctrl+N", "new folder"),
+                ("Ctrl+Z", "undo delete"),
             ];
             let half = ui.available_width() / 2.0;
             for pair in keys.chunks(2) {
-                let (r, _) = ui.allocate_exact_size(vec2(half * 2.0, 14.0), Sense::hover());
+                let (r, _) = ui.allocate_exact_size(vec2(half * 2.0, 15.0), Sense::hover());
                 for (i, (k, what)) in pair.iter().enumerate() {
                     let x = r.min.x + half * i as f32;
                     text(ui.painter(), pos2(x, r.center().y), Align2::LEFT_CENTER, k, s.font(), s.ink, 60.0);
-                    text(ui.painter(), pos2(x + 64.0, r.center().y), Align2::LEFT_CENTER, what, s.font(), s.mid, half - 64.0);
+                    text(ui.painter(), pos2(x + 68.0, r.center().y), Align2::LEFT_CENTER, what, s.italic(), s.mid, half - 68.0);
                 }
             }
             ui.add_space(4.0);
@@ -146,44 +151,44 @@ impl App {
         let v = &f.v;
         let mut start = false;
         let mut cancel = false;
-        let title = if v.show.on { "Edit slideshow" } else { "Start slideshow" };
-        let (_, close) = dialog(ctx, title, 440.0, |ui| {
+        let title = if v.show.on { "edit slideshow" } else { "start slideshow" };
+        let (_, close) = dialog(ctx, title, 460.0, |ui| {
             let mut names = vec![];
             let mut sources = vec![];
             if let Source::Picked(ids) = &d.source {
                 names.push(format!("{} picked images", ids.len()));
                 sources.push(d.source.clone());
             }
-            names.push("All wallpapers".into());
+            names.push("all wallpapers".into());
             sources.push(Source::All);
-            names.push("Favorites".into());
+            names.push("favorites".into());
             sources.push(Source::Favorites);
             for fo in &v.folders {
                 names.push(fo.name.clone());
                 sources.push(Source::Folder(fo.id.clone()));
             }
             let n = show::pool(v, &d.source).len();
-            row(ui, "Images from", |ui| {
+            row(ui, "images from", |ui| {
                 let now = sources.iter().position(|s| *s == d.source).unwrap_or(0);
-                if let Some(i) = select(ui, "Images from", now, &names, 250.0) {
+                if let Some(i) = select(ui, "images from", now, &names, 270.0) {
                     d.source = sources[i].clone();
                 }
             });
-            row(ui, "Change every", |ui| {
+            row(ui, "change every", |ui| {
                 let (lo, hi) = (d.minutes <= MINUTES[0], d.minutes >= MINUTES[MINUTES.len() - 1]);
-                match stepper(ui, "time", &every(d.minutes), 110.0, lo, hi) {
+                match stepper(ui, "time", &every(d.minutes), 130.0, lo, hi) {
                     1 => d.minutes = *MINUTES.iter().find(|m| **m > d.minutes).unwrap_or(&d.minutes),
                     -1 => d.minutes = *MINUTES.iter().rev().find(|m| **m < d.minutes).unwrap_or(&d.minutes),
                     _ => {}
                 }
             });
-            row(ui, "Order", |ui| {
-                if let Some(i) = segments(ui, !d.shuffle as usize, &["Shuffle", "In order"]) {
+            row(ui, "order", |ui| {
+                if let Some(i) = segments(ui, !d.shuffle as usize, &["shuffle", "in order"]) {
                     d.shuffle = i == 0;
                 }
             });
-            row(ui, "Lock screen", |ui| {
-                checkbox(ui, &mut d.lock, "Change it too");
+            row(ui, "lock screen", |ui| {
+                checkbox(ui, &mut d.lock, "change it too");
             });
             ui.add_space(2.0);
             let tell = match n {
@@ -198,9 +203,9 @@ impl App {
             note(ui, &tell);
             ui.add_space(2.0);
             footer(ui, |ui| {
-                let label = if v.show.on { "Save and restart" } else { "Start slideshow" };
+                let label = if v.show.on { "save and restart" } else { "start slideshow" };
                 start = btn(label).primary().enabled(n > 0).show(ui).clicked();
-                cancel = btn("Cancel").show(ui).clicked();
+                cancel = btn("cancel").show(ui).clicked();
             });
         });
         if start {
@@ -217,14 +222,14 @@ impl App {
         let mut cropped = false;
         let room = ctx.content_rect();
         let width = (room.width() - 80.0).min(860.0);
-        let (_, close) = dialog(ctx, "Dither", width, |ui| {
+        let (_, close) = dialog(ctx, "dither", width, |ui| {
             let s = skin();
-            let side = 236.0;
-            let h = 340.0f32.min(room.height() - 190.0).max(230.0);
+            let side = 252.0;
+            let h = 330.0f32.min(room.height() - 200.0).max(300.0);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width() - side - 16.0, h), Sense::hover());
-                dots(ui.painter(), r, 2, s.ink);
+                fill(ui.painter(), r, 0, s.paper);
                 match &src {
                     Some(Ok((rgb, _))) => {
                         let t = d.preview(ctx, rgb, img.w);
@@ -238,36 +243,37 @@ impl App {
                         ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).image(t.id(), at, uv, Color32::WHITE);
                     }
                     Some(Err(_)) => {
-                        text(ui.painter(), r.center(), Align2::CENTER_CENTER, "This file is missing or damaged", s.font(), s.ink, 300.0);
+                        text(ui.painter(), r.center(), Align2::CENTER_CENTER, "this file is missing or damaged", s.font(), s.ink, 300.0);
                     }
                     None => {
-                        text(ui.painter(), r.center(), Align2::CENTER_CENTER, "Loading", s.font(), s.ink, 300.0);
+                        text(ui.painter(), r.center(), Align2::CENTER_CENTER, "loading", s.font(), s.ink, 300.0);
                     }
                 }
-                outline(ui.painter(), r, 1.0, s.ink);
+                outline(ui.painter(), r, 0, 1.0, s.edge);
 
                 ui.vertical(|ui| {
                     ui.set_width(side);
                     ui.spacing_mut().item_spacing.y = 5.0;
                     let head = |ui: &mut Ui, t: &str| {
                         let (r, _) = ui.allocate_exact_size(vec2(side, 16.0), Sense::hover());
-                        text(ui.painter(), r.left_center(), Align2::LEFT_CENTER, t, s.font(), s.mid, side);
+                        text(ui.painter(), r.left_center(), Align2::LEFT_CENTER, t, s.italic(), s.mid, side);
                     };
-                    head(ui, "Colors");
-                    let names: Vec<String> = COLORS.iter().map(|c| c.label().to_string()).collect();
+                    head(ui, "colors");
+                    let names: Vec<String> = COLORS.iter().map(|c| c.label().to_lowercase()).collect();
                     let now = COLORS.iter().position(|c| *c == d.recipe.colors).unwrap_or(0);
-                    if let Some(i) = select(ui, "Colors", now, &names, side) {
+                    if let Some(i) = select(ui, "colors", now, &names, side) {
                         d.recipe.colors = COLORS[i];
                     }
                     ui.add_space(4.0);
-                    head(ui, "Pattern");
-                    let labels = Pattern::ALL.map(|p| p.label());
+                    head(ui, "pattern");
+                    let labels = Pattern::ALL.map(|p| p.label().to_lowercase());
+                    let labels = labels.each_ref().map(|l| l.as_str());
                     let now = Pattern::ALL.iter().position(|p| *p == d.recipe.pattern).unwrap_or(0);
                     if let Some(i) = segments(ui, now, &labels) {
                         d.recipe.pattern = Pattern::ALL[i];
                     }
                     ui.add_space(4.0);
-                    head(ui, "Pixel size");
+                    head(ui, "pixel size");
                     let p = d.recipe.pixel;
                     match stepper(ui, "pixel size", &p.to_string(), 80.0, p <= 1, p >= 24) {
                         1 => d.recipe.pixel += if p >= 8 { 4 } else { 1 },
@@ -275,7 +281,7 @@ impl App {
                         _ => {}
                     }
                     ui.add_space(4.0);
-                    head(ui, "Contrast");
+                    head(ui, "contrast");
                     let c = d.recipe.contrast;
                     d.recipe.contrast += stepper(ui, "contrast", &format!("{c:+}"), 80.0, c <= -5, c >= 5);
                 });
@@ -285,10 +291,10 @@ impl App {
                 let w = ui.available_width() - 190.0;
                 let (r, _) = ui.allocate_exact_size(vec2(w, H), Sense::hover());
                 let t = if cropped { "Showing the middle at full detail. Saves the whole image." } else { "The original stays." };
-                text(ui.painter(), r.left_center(), Align2::LEFT_CENTER, t, s.font(), s.mid, w);
+                text(ui.painter(), r.left_center(), Align2::LEFT_CENTER, t, s.italic(), s.mid, w);
                 footer(ui, |ui| {
-                    save = btn("Save a copy").primary().enabled(matches!(src, Some(Ok(_)))).show(ui).clicked();
-                    cancel = btn("Cancel").show(ui).clicked();
+                    save = btn("save a copy").primary().enabled(matches!(src, Some(Ok(_)))).show(ui).clicked();
+                    cancel = btn("cancel").show(ui).clicked();
                 });
             });
         });
@@ -302,16 +308,16 @@ impl App {
         let fid = egui::Id::unique("rename");
         let mut ok = false;
         let mut cancel = false;
-        let (_, close) = dialog(ctx, "Rename wallpaper", 380.0, |ui| {
-            let r = field(ui, fid, name, "Name", ui.available_width(), None);
+        let (_, close) = dialog(ctx, "rename wallpaper", 380.0, |ui| {
+            let r = field(ui, fid, name, "name", ui.available_width(), None);
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 ok = true;
             } else if !r.has_focus() && ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
             footer(ui, |ui| {
-                ok |= btn("Rename").primary().enabled(!name.trim().is_empty()).show(ui).clicked();
-                cancel = btn("Cancel").show(ui).clicked();
+                ok |= btn("rename").primary().enabled(!name.trim().is_empty()).show(ui).clicked();
+                cancel = btn("cancel").show(ui).clicked();
             });
         });
         let new = name.trim();

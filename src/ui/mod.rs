@@ -29,7 +29,7 @@ pub enum View {
 }
 
 /// Smallest window the layout is made for.
-pub const MIN_SIZE: Vec2 = vec2(860.0, 580.0);
+pub const MIN_SIZE: Vec2 = vec2(900.0, 620.0);
 
 /// Images being dragged onto a folder.
 pub struct Dragged(pub HashSet<Id>);
@@ -232,10 +232,6 @@ impl App {
             ctx.memory_mut(|m| m.request_focus(Id2::search()));
         }
         if typing {
-            if hit(NONE, Key::Escape) {
-                self.search.clear();
-                ctx.memory_mut(|m| m.surrender_focus(Id2::search()));
-            }
             return;
         }
         if hit(CTRL, Key::Z) {
@@ -255,7 +251,11 @@ impl App {
             let step = hit(NONE, Key::ArrowRight) as isize - hit(NONE, Key::ArrowLeft) as isize;
             self.step_viewer(items, step);
         } else {
+            // Also reached from the search box: egui drops its focus before this runs.
             if hit(NONE, Key::Escape) {
+                if self.sel.is_empty() {
+                    self.search.clear();
+                }
                 self.clear();
             }
             if hit(CTRL, Key::A) {
@@ -344,25 +344,24 @@ impl App {
         } else if drag.drag_started_by(PointerButton::Primary) {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
-        title_strip(ui.painter(), r.shrink2(vec2(6.0, 0.0)), "Wallpaper Vault", 14.0);
-        let at = |ui: &mut Ui, x: f32, icon: Icon, tip: &str| {
-            let b = Rect::from_center_size(pos2(x, r.center().y), vec2(30.0, 22.0));
-            fill(ui.painter(), b, s.paper);
-            ui.put(b.shrink2(vec2(3.0, 0.0)), |ui: &mut Ui| icon_btn(icon, tip).quiet().height(22.0).show(ui)).clicked()
+        let p = ui.painter();
+        text(p, pos2(r.min.x + 18.0, r.center().y + 2.0), Align2::LEFT_CENTER, "wallpaper vault", s.pixel(16.0), s.mid, 300.0);
+        let at = |ui: &mut Ui, n: f32, icon: Icon, tip: &str| {
+            let b = Rect::from_center_size(pos2(r.max.x - 30.0 - n * 36.0, r.center().y + 2.0), vec2(32.0, 26.0));
+            ui.put(b, |ui: &mut Ui| icon_btn(icon, tip).quiet().width(32.0).height(26.0).show(ui)).clicked()
         };
-        if at(ui, r.min.x + 28.0, icons::GEAR, "Settings") {
+        if at(ui, 3.0, icons::GEAR, "settings") {
             self.dialog = Some(Dialog::Settings { autostart: platform::autostart() });
         }
-        if at(ui, r.max.x - 88.0, icons::MINIMIZE, "Minimize") {
+        if at(ui, 2.0, icons::MINIMIZE, "minimize") {
             ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
         }
-        if at(ui, r.max.x - 58.0, icons::MAXIMIZE, if max { "Restore" } else { "Maximize" }) {
+        if at(ui, 1.0, icons::MAXIMIZE, if max { "restore" } else { "maximize" }) {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
         }
-        if at(ui, r.max.x - 28.0, icons::CLOSE, "Close") {
+        if at(ui, 0.0, icons::CLOSE, "close") {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
-        hline(ui.painter(), r.x_range(), r.max.y - s.u);
     }
 
     /// The window draws its own frame, so it also has to offer its own resize edges.
@@ -429,14 +428,15 @@ impl App {
             let s = skin();
             let p = ctx.layer_painter(LayerId::new(Order::Tooltip, egui::Id::unique("drop")));
             let r = ctx.content_rect().shrink(12.0);
-            dots(&p, r, 10, s.paper);
-            outline(&p, r, 3.0, s.ink);
+            fill(&p, r, CARD_RADIUS, s.paper.gamma_multiply(0.86));
+            let q = r.shrink(8.0);
+            let corners = [q.left_top(), q.right_top(), q.right_bottom(), q.left_bottom(), q.left_top()];
+            p.extend(Shape::dashed_line(&corners, Stroke::new(2.0, s.ink), 10.0, 8.0));
             let v = self.core.vault();
             let to = self.target_folder().and_then(|id| v.folder(&id).map(|f| f.name.clone()));
-            let t = format!("Drop to add to {}", to.as_deref().unwrap_or("Unsorted"));
-            let b = Rect::from_center_size(r.center(), vec2(line(&p, &t, s.big(), s.ink, 700.0).size().x + 48.0, 64.0));
-            pixel_box(&p, b, s.paper, s.ink);
-            text(&p, b.center(), Align2::CENTER_CENTER, &t, s.big(), s.ink, 700.0);
+            text(&p, r.center() - vec2(0.0, 14.0), Align2::CENTER_CENTER, "drop images", s.pixel(32.0), s.ink, 700.0);
+            let t = format!("they go to {}", to.as_deref().unwrap_or("Unsorted"));
+            text(&p, r.center() + vec2(0.0, 22.0), Align2::CENTER_CENTER, &t, s.italic(), s.mid, 700.0);
         }
     }
 
@@ -460,29 +460,29 @@ impl App {
         }
         let s = skin();
         let mut undo = false;
-        Area::new(egui::Id::unique("toasts")).order(Order::Tooltip).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -76.0)).show(ctx, |ui| {
+        Area::new(egui::Id::unique("toasts")).order(Order::Tooltip).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -92.0)).show(ctx, |ui| {
             ui.vertical_centered(|ui| {
                 if let Some((label, done, total)) = &f.job {
-                    let (r, _) = ui.allocate_exact_size(vec2(300.0, 30.0), Sense::hover());
-                    pixel_box(ui.painter(), r, s.paper, s.ink);
-                    text(ui.painter(), r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, label, s.font(), s.ink, 130.0);
+                    let (r, _) = ui.allocate_exact_size(vec2(330.0, 34.0), Sense::hover());
+                    panel(ui.painter(), r, 17, s.raised, s.edge);
+                    text(ui.painter(), r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, label, s.font(), s.ink, 130.0);
                     if *total > 0 {
-                        let bar = Rect::from_min_max(pos2(r.min.x + 134.0, r.min.y + 8.0), pos2(r.max.x - 62.0, r.max.y - 8.0));
+                        let bar = Rect::from_min_max(pos2(r.min.x + 154.0, r.center().y - 2.0), pos2(r.max.x - 74.0, r.center().y + 2.0));
                         progress(ui.painter(), bar, *done as f32 / *total as f32);
                         let t = format!("{done}/{total}");
-                        text(ui.painter(), r.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, &t, s.font(), s.ink, 60.0);
+                        text(ui.painter(), r.right_center() - vec2(16.0, 0.0), Align2::RIGHT_CENTER, &t, s.font(), s.ink, 60.0);
                     }
                 }
                 let max = (ctx.content_rect().width() - 80.0).min(620.0);
                 for t in &self.toasts {
                     let g = line(ui.painter(), &t.text, s.font(), s.paper, max);
-                    let w = g.size().x + 28.0 + if t.undo { 62.0 } else { 0.0 };
-                    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-                    pixel_box(ui.painter(), r, s.ink, s.ink);
-                    text(ui.painter(), r.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, &t.text, s.font(), s.paper, max);
+                    let w = g.size().x + 32.0 + if t.undo { 62.0 } else { 0.0 };
+                    let (r, _) = ui.allocate_exact_size(vec2(w, 34.0), Sense::hover());
+                    fill(ui.painter(), r, 17, s.ink);
+                    text(ui.painter(), r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, &t.text, s.font(), s.paper, max);
                     if t.undo {
-                        let b = Rect::from_min_max(pos2(r.max.x - 62.0, r.min.y + 4.0), pos2(r.max.x - 5.0, r.max.y - 4.0));
-                        undo |= ui.put(b, |ui: &mut Ui| btn("Undo").width(57.0).height(22.0).show(ui)).clicked();
+                        let b = Rect::from_min_max(pos2(r.max.x - 66.0, r.min.y + 5.0), pos2(r.max.x - 8.0, r.max.y - 5.0));
+                        undo |= ui.put(b, |ui: &mut Ui| btn("undo").width(58.0).height(24.0).show(ui)).clicked();
                     }
                 }
             });
@@ -551,23 +551,27 @@ impl eframe::App for App {
         self.keys(&ctx, &ids);
 
         let s = skin();
-        fill(ui.painter(), ui.max_rect(), s.paper);
-        let bare = egui::Frame::NONE;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        Panel::top("title").exact_size(32.0).resizable(false).show_separator_line(false).frame(bare).show(ui, |ui| self.title_bar(ui));
-        Panel::bottom("deck").exact_size(62.0).resizable(false).show_separator_line(false).frame(bare).show(ui, |ui| self.deck(ui, &f));
-        Panel::left("side").exact_size(232.0).resizable(false).show_separator_line(false).frame(bare).show(ui, |ui| self.sidebar(ui, &f));
-        CentralPanel::no_frame().show(ui, |ui| {
+        let full = ui.max_rect();
+        let mood = f.mons.iter().find_map(|m| f.v.find(f.v.screens.get(&m.id)?)).and_then(|i| self.media.mood(&i.id, &i.file));
+        // Costs nothing while the window is in the background.
+        let moving = f.v.settings.motion && ctx.input(|i| i.viewport().focused.unwrap_or(true) && !i.viewport().minimized.unwrap_or(false));
+        self.look.background(&ctx, ui.painter(), full, moving, mood);
+        let at = |r: Rect| UiBuilder::new().max_rect(r);
+        ui.scope_builder(at(full.with_max_y(full.min.y + 40.0)), |ui| self.title_bar(ui));
+        let body = Rect::from_min_max(pos2(full.min.x + 14.0, full.min.y + 42.0), full.max - vec2(14.0, 14.0));
+        let side = body.with_max_x(body.min.x + 252.0);
+        ui.scope_builder(at(side), |ui| self.sidebar(ui, &f));
+        let main = body.with_min_x(side.max.x + 14.0);
+        card(ui.painter(), main);
+        ui.scope_builder(at(main), |ui| {
             if self.viewing.is_some() {
                 self.viewer(ui, &f, &items);
             } else {
                 self.grid(ui, &f, &items, &ids);
             }
         });
-        outline(ui.painter(), ctx.viewport_rect(), 1.0, s.ink);
-        if self.dialog.is_some() {
-            dots(ui.painter(), ctx.content_rect(), 10, s.paper);
-        }
+        outline(ui.painter(), ctx.viewport_rect(), 0, 1.0, s.line);
         self.dialogs(&ctx, &f);
         self.drops(&ctx);
         self.toasts(&ctx, &f);
@@ -577,9 +581,9 @@ impl eframe::App for App {
         {
             let p2 = ctx.layer_painter(LayerId::new(Order::Tooltip, egui::Id::unique("ghost")));
             let t = if d.0.len() == 1 { "1 wallpaper".to_string() } else { format!("{} wallpapers", d.0.len()) };
-            let w = line(&p2, &t, s.font(), s.paper, 300.0).size().x + 20.0;
-            let r = Rect::from_min_size(p + vec2(14.0, 10.0), vec2(w, 24.0));
-            pixel_box(&p2, r, s.ink, s.paper);
+            let w = line(&p2, &t, s.font(), s.paper, 300.0).size().x + 26.0;
+            let r = Rect::from_min_size(p + vec2(14.0, 10.0), vec2(w, 28.0));
+            fill(&p2, r, 14, s.ink);
             text(&p2, r.center(), Align2::CENTER_CENTER, &t, s.font(), s.paper, 300.0);
         }
     }
