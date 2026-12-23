@@ -1,0 +1,45 @@
+[package]
+name = "wallpaper-vault"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Wallpaper folders, per-display wallpapers and a tray slideshow"
+license = "MIT"
+authors = ["Merqace"]
+repository = "https://github.com/Klobay/Wallpaper-Vault"
+
+[dependencies]
+dirs = "6"
+eframe = { version = "0.38", default-features = false, features = ["glow", "x11"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "webp", "gif"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.28"
+windows = { version = "0.101", features = [
+    "Foundation",
+    "Storage",
+    "Storage_Streams",
+    "System_UserProfile",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Image decoding is unusably slow without optimisation, even while developing.
+[profile.dev.package."*"]
+opt-level = 2
